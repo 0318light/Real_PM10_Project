@@ -117,22 +117,18 @@
 
 | 모델 | 선택 이유 | 주요 하이퍼파라미터 |
 |---|---|---|
-| [예: Logistic Regression] | [베이스라인 모델] | [C, max_iter] |
-| [예: Random Forest] | [비선형 관계, 특성 중요도 확인] | [n_estimators, max_depth] |
-| [예: XGBoost / LightGBM] | [부스팅 계열 성능 비교] | [learning_rate, n_estimators] |
+| 직전 PM10 기준선 | 전날 PM10을 당일 예측값으로 사용해 Ridge 모델과 비교 | 해당 없음 |
+| Ridge 회귀 | 표준화와 L2 규제로 소규모 데이터 및 설명변수 간 상관에 대응 | `alpha=1.0`, `StandardScaler` |
 
-<!-- ✏️ 선택 가능: Decision Tree / Random Forest / SVM / Logistic Regression / AdaBoost / XGBoost / LGBM 등.
-     강의 외 머신러닝 알고리즘도 가능. 통계적 방법(회귀분석, 가설검정 등)을 함께 써도 됩니다. -->
-
-- 하이퍼파라미터 탐색: [GridSearchCV / RandomizedSearchCV, 탐색 범위]
-- 검증 방법: [K-Fold 교차 검증 (k=5) 등]
+- 예측 목표: 전날 PM10과 당일 관측 기상값으로 당일 PM10을 추정하는 회귀 문제입니다. 사전 예보가 아니라 관측값을 이용한 당일 추정입니다.
+- 입력 변수: 전날 PM10, 평균기온, 강수량, 평균풍속, 평균습도
+- 학습/테스트 분할: 날짜 순서를 유지해 앞의 80%(24일)를 학습, 뒤의 20%(7일)를 테스트에 사용했습니다. 무작위 셔플은 하지 않았습니다.
+- 하이퍼파라미터 탐색: 별도 탐색이나 교차 검증은 수행하지 않았으며, Ridge의 `alpha`는 1.0으로 설정했습니다.
 
 **📏 평가 지표**
 
-- 분류: Accuracy, Precision, Recall, F1-score
-- 회귀: RMSE, MAE, R²
-
-<!-- ✏️ 문제 유형에 맞는 지표만 남기세요. -->
+- 회귀 성능: MAE, RMSE, R²
+- Ridge 회귀 성능을 직전 PM10 기준선과 비교했습니다.
 
 ---
 
@@ -140,35 +136,28 @@
 
 ### 3.1 모델링 및 세부 분석 결과
 
-**📊 모델 성능 비교**
+**📊 테스트 성능 비교 (7일)**
 
-| 모델 | Accuracy | Precision | Recall | F1-score |
-|---|---|---|---|---|
-| [모델 1] | | | | |
-| [모델 2] | | | | |
-| [모델 3] | | | | |
+| 모델 | MAE (µg/m³) | RMSE (µg/m³) | R² |
+|---|---:|---:|---:|
+| 직전 PM10 기준선 | 8.29 | 11.28 | -0.763 |
+| **Ridge 회귀** | **6.47** | **9.20** | **-0.173** |
 
-<!-- ✏️ 회귀 문제라면 열을 RMSE / MAE / R² 로 바꾸세요. 가장 좋은 성능은 **굵게** 표시합니다. -->
+👉 잠정 선택 모델: **Ridge 회귀** — 테스트 구간에서 기준선보다 MAE와 RMSE가 낮았습니다. 다만 두 모델 모두 R²가 음수이고 테스트 표본이 7일뿐이므로, 일반화 성능이 검증된 모델로 단정할 수는 없습니다.
 
-👉 최종 선택 모델: **[모델명]**, 선택 이유: [성능, 해석 가능성 등]
+**🔑 Ridge 회귀 표준화 계수**
 
-**🔑 주요 영향 요인 (Feature Importance)**
+| 변수 | 표준화 계수 |
+|---|---:|
+| 전날 PM10 | 3.86 |
+| 평균기온 | 2.54 |
+| 강수량 | -2.29 |
 
-| 순위 | 변수 | 영향력 크기 (중요도 또는 계수) |
-|---|---|---|
-| 1 | `[1순위 중요 변수]` | [값] |
-| 2 | `[2순위 중요 변수]` | [값] |
-| 3 | `[3순위 중요 변수]` | [값] |
+※ 입력 변수를 표준화한 모델 계수의 절댓값이 큰 상위 3개입니다. 계수는 변수 간 상관의 영향을 받으므로 인과관계나 변수 중요도의 확정적인 순위로 해석하지 않습니다.
 
-**📈 시각화**
+**📈 실제값과 예측값 비교**
 
-![모델 성능 비교](images/model_comparison.png)
-
-![특성 중요도](images/feature_importance.png)
-
-![혼동 행렬](images/confusion_matrix.png)
-
-<!-- ✏️ 회귀라면 혼동 행렬 대신 '실제값 vs 예측값' 산점도를 넣으세요. -->
+![테스트 구간의 실제 PM10과 예측값 비교](image/pm10_same_day_predictions.png)
 
 ---
 
@@ -176,22 +165,24 @@
 
 ### 4.1 결과 해석 및 의미
 
-- **전체 분석 요약 및 핵심 결론**: [한두 문장으로]
-- **결과의 원인 및 배경 해석**: [왜 이 변수가 중요하게 나왔는지, 도메인 관점에서 설명]
+2026년 5월 주안도서관의 일별 자료 31건을 이용해 전날 PM10과 당일 관측 기상값으로 당일 PM10을 추정했습니다. 날짜순으로 나눈 테스트 7일에서 Ridge 회귀는 직전 PM10 기준선보다 MAE(6.47)와 RMSE(9.20)가 낮았지만, R²는 -0.173으로 음수였습니다. 따라서 이번 결과만으로 안정적인 예측 성능을 입증했다고 보기는 어렵습니다.
+
+표준화 계수에서는 전날 PM10과 평균기온이 양의 방향, 강수량은 음의 방향으로 나타났습니다. 다만 분석 기간과 표본이 작고 설명변수 간 상관도 있으므로, 이 계수는 이번 데이터에서 관찰된 관계이며 원인이나 일반적인 영향력으로 단정할 수 없습니다. 특히 갑작스러운 PM10 변화는 현재 모델이 충분히 설명하지 못할 수 있습니다.
 
 ### 4.2 실행 제언 (비즈니스 / 실무적 시사점)
 
-분석 결과를 기반으로 한 구체적 액션 플랜이나 전략을 제안합니다.
+현재 모델은 탐색·비교를 위한 기준으로 활용하고, 대기질 경보나 실무 의사결정에 바로 적용하지 않는 것이 적절합니다. 활용 가능성을 높이려면 다음 개선이 필요합니다.
 
-1. [제언 1: 예) 1순위 변수 기준으로 고위험군을 선별해 맞춤 관리]
-2. [제언 2]
-3. [제언 3]
+1. 분석 기간을 여러 해와 계절로 확장하고, 가능하면 인근 측정소 자료도 추가해 다양한 대기 상황을 학습합니다.
+2. 예보 목적이라면 예측 시점에 실제로 알 수 있는 입력만 사용하고, 당일 기상 관측값 대신 해당 시점에 발행된 기상 예보값을 확보해 평가합니다.
+3. 자료가 충분히 쌓인 뒤 날짜 순서를 보존하는 반복 검증으로 기준선과 여러 회귀 모델을 비교하고, 성능이 여러 기간에 걸쳐 일관되게 개선되는지 확인합니다.
 
 ### 4.3 연구의 한계점
 
-- 데이터 수집 과정의 한계: [표본 크기, 기간, 편향 등]
-- 외생 변수 통제 미흡: [데이터에 없는 영향 요인]
-- 차후 개선 사항: [추가 데이터, 다른 모델, 하이퍼파라미터 확장 등]
+- **표본과 기간:** 단일 측정소의 한 달 자료 31건만 사용했으며, 테스트 자료도 7일뿐입니다. 계절·연도별 차이를 반영하기 어렵고 성능 지표의 변동성이 큽니다.
+- **예측 시점:** 입력에 당일 관측 기상값을 사용하므로 현재 분석은 사전 예보가 아니라 당일 PM10 추정입니다.
+- **설명 변수와 모델:** 풍향, 대기압, 황사·외부 유입 등 PM10에 영향을 줄 수 있는 변수를 포함하지 못했습니다. Ridge의 `alpha`는 1.0으로 고정했고 별도 하이퍼파라미터 탐색이나 반복 검증은 하지 않았습니다.
+- **향후 개선:** 다년간 자료와 예측 시점에 이용 가능한 기상 예보값을 확보하고, 시간 순서 기반 검증을 여러 기간에 반복해 모델의 일반화 성능을 확인해야 합니다.
 
 ---
 
@@ -211,8 +202,7 @@
 
 | AI 이름 | 활용 내용 |
 |---|---|
-| [예: ChatGPT] | [예: 보고서 문장 다듬기, 기존 연구 조사 방향 잡기] |
-| [예: Claude Code] | [예: 전처리·시각화 코드 초안 작성 및 오류 디버깅] |
+| Claude Code | 데이터 전처리, EDA, 모델링 |
 
 <!-- ✏️ 실제로 사용한 AI와 범위를 구체적으로 적으세요. AI가 만든 코드는 직접 이해·검증한 뒤 사용했다는 점도 함께 밝히면 좋습니다. -->
 
@@ -221,25 +211,29 @@
 ## 🗂️ 폴더 구성 및 실행 방법
 
 ```
-final_project/
+.
 ├── data/
-│   └── [dataset].csv          # 원본 데이터
-├── images/                    # README에 쓰인 그래프
-├── final_project.ipynb        # 전체 분석 코드 (Colab)
+│   ├── Air_Korea(April 30th + May).xls
+│   ├── ASOS(April 30th + May).xls
+│   └── PM10_EDA_dataset.xlsx  # 전처리 결과
+├── image/
+│   ├── eda_pm10_weather_correlation.png
+│   └── pm10_same_day_predictions.png
+├── analysis.ipynb
 └── README.md
 ```
 
 **실행 방법**
 
-1. `final_project.ipynb`를 Google Colab에서 엽니다.
-2. `data/[dataset].csv`를 Colab에 업로드합니다.
-3. 필요한 라이브러리를 설치합니다: `!pip install [xgboost lightgbm 등]`
-4. 위에서부터 순서대로 셀을 실행합니다.
+1. 프로젝트 폴더를 VS Code에서 열고 `analysis.ipynb`를 엽니다.
+2. 필요한 패키지가 없다면 `python -m pip install pandas numpy matplotlib scikit-learn xlrd openpyxl`로 설치합니다.
+3. 노트북 셀을 위에서부터 순서대로 실행합니다. 전처리 결과는 `data/PM10_EDA_dataset.xlsx`에, 그래프는 `image/`에 저장됩니다.
+4. 첫 번째 코드 셀의 `data_dir`는 현재 `C:\Data Real Final Project\data`를 가리킵니다. 프로젝트 위치를 옮기면 해당 경로를 수정해야 합니다.
 
 **사용 라이브러리**
 
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=Python&logoColor=white)
 ![pandas](https://img.shields.io/badge/pandas-150458?style=flat-square&logo=pandas&logoColor=white)
+![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=flat-square&logo=scikitlearn&logoColor=white)
 ![Matplotlib](https://img.shields.io/badge/Matplotlib-11557C?style=flat-square&logoColor=white)
-![Google Colab](https://img.shields.io/badge/Google%20Colab-F9AB00?style=flat-square&logo=GoogleColab&logoColor=white)
