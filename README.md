@@ -169,7 +169,7 @@ PM10 농도는 기상 조건과 전날의 농도에 따라 달라질 수 있습�
 
 **📈 실제값과 예측값 비교**
 
-![테스트 구간 실제 PM10, 직전일 기준값, Ridge 예측 비교](image/pm10_same_day_predictions.png)
+![테스트 구간 실제 PM10과 Ridge, Gradient Boosting, SVR 예측값 비교](image/pm10_same_day_predictions.png)
 
 ---
 
